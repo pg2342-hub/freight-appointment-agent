@@ -127,7 +127,7 @@
   // ---------- overview ----------
   function overview() {
     const head = `<div class="head"><div><h1>Overview</h1><p>${S.source === "recorded"
-      ? "The 40 recorded threads: 25 written with the agent's instructions and 15 held out until the instructions were frozen. Claude ran each one three times; every run was graded on six checks."
+      ? "Recorded test runs, not live traffic: 40 threads, 25 written with the agent's instructions and 15 held out until the instructions were frozen. Claude ran each one three times; every run was graded on six checks. Switch to Live for real traffic, or email the desk yourself."
       : "Live traffic from the last 7 days: emails to appointments@pranavgudise.dev and threads sent from this console. Counts only; no one's email is shown here."}</p></div>
       <div class="head__tools">${S.source === "recorded" ? runSeg() : ""}${seg("source", [["recorded", "Recorded"], ["live", "Live"]], S.source, "Data source")}</div></div>`;
     return head + (S.source === "recorded" ? overviewRecorded() : overviewLive());
@@ -198,7 +198,7 @@
           ${L.handoffs.length ? bars(L.handoffs.map((h) => ({ label: REASON[h.reason] ?? h.reason, val: h.n, parts: [{ n: h.n }] })), hmax) : `<p class="panel__empty">Nothing went to a person this week.</p>`}
         </div></section>
         <section class="panel"><div class="panel__head"><h2>Your threads</h2><a class="panel__more" href="#/inbox">Inbox${icon("chevron")}</a></div>
-          ${S.mine.length ? `<ul class="rows">${S.mine.slice(0, 5).map(mineRow).join("")}</ul>` : `<p class="panel__empty">Threads you send from this console show up here, and only in your browser.</p>`}</section>
+          ${S.mine.length ? `<ul class="rows">${S.mine.slice(0, 5).map(mineRow).join("")}</ul>` : `<div class="panel__empty"><p>Threads you send from this console show up here, and only in your browser.</p><button class="btn btn--ink btn--sm" type="button" data-compose>${icon("mail")}<span>Email the desk</span></button></div>`}</section>
       </div>`;
   }
   const count = (arr) => Object.entries(arr.reduce((m, k) => ((m[k] = (m[k] ?? 0) + 1), m), {})).map(([key, n]) => ({ key, n })).sort((a, b) => b.n - a.n);
@@ -226,12 +226,13 @@
           ${seg("filter", [["all", "All"], ["done", "Done"], ["handoff", "Hand-offs"]], S.filter, "Show threads")}
         </div>
         <div class="list__scroll" id="list-scroll">
+          ${!S.mine.length && !S.q && S.filter === "all" ? `<div class="try"><p><b>These are recorded test runs.</b> Send your own request as a shipper or carrier and the live agent answers it in about 10 seconds.</p><button class="btn btn--ink btn--sm" type="button" data-compose>${icon("mail")}<span>Email the desk</span></button></div>` : ""}
           ${mine.length ? `<div class="list__group"><span>Yours</span><span>${mine.length}</span></div>${mine.map((m) => mineItem(m, id)).join("")}` : ""}
           <div class="list__group"><span>Recorded threads</span><span>${T.length}</span></div>
           ${T.length ? T.map((t) => threadItem(t, id)).join("") : `<p class="list__none">No thread matches.</p>`}
         </div></div>`;
     const detail = id ? `<div class="detail" id="detail">${D.threads.find((t) => t.id === id) ? recordedDetail(D.threads.find((t) => t.id === id)) : liveDetailShell(id)}</div>`
-      : `<div class="detail"><div class="detail__empty"><b>Pick a thread</b><span>Each one shows the emails, Claude's reply, every step it took and how its three runs were graded.</span></div></div>`;
+      : `<div class="detail"><div class="detail__empty"><b>Pick a thread</b><span>Each one shows the emails, Claude's reply, every step it took and how its three runs were graded.</span>${S.mine.length ? "" : `<button class="btn btn--ink btn--sm" type="button" data-compose>${icon("mail")}<span>Or send your own</span></button>`}</div></div>`;
     return `<div class="head"><div><h1>Inbox</h1><p>Every thread the desk handled. Recorded threads show Claude's graded runs; threads you send go to the live agent.</p></div><div class="head__tools">${runSeg()}</div></div>
       <div class="inbox${id ? " has-detail" : ""}">${list}${detail}</div>`;
   }
@@ -594,6 +595,7 @@
   const openCompose = () => { lastFocus = document.activeElement; drawer.hidden = false; if (!$("#compose-msg").value) $("#compose-examples button").click(); $("#compose-msg").focus(); };
   const closeCompose = () => { drawer.hidden = true; lastFocus?.focus?.(); };
   $("#compose-open").addEventListener("click", openCompose);
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-compose]")) openCompose(); });
   drawer.querySelectorAll("[data-close-compose]").forEach((el) => el.addEventListener("click", closeCompose));
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !drawer.hidden) closeCompose();

@@ -401,3 +401,12 @@ a.row:hover { background: var(--sunk); }
   .inbox { grid-template-columns: 300px minmax(0, 1fr); }
   .detail__body { grid-template-columns: minmax(0, 1fr) minmax(280px, 330px); }
 }
+
+/* the invitation to send your own thread: neutral, not an attention colour */
+.try { display: grid; gap: 10px; justify-items: start; margin: 12px 12px 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--sunk); }
+.try p { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.5; }
+.try b { color: var(--ink); font-weight: 500; }
+.btn--sm { height: 32px; padding: 0 12px; font-size: 13px; gap: 6px; }
+.btn--sm svg { width: 14px; height: 14px; }
+.panel__empty p { margin: 0 0 12px; }
+.detail__empty .btn { margin-top: 14px; }
