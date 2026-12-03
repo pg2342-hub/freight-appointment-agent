@@ -56,6 +56,7 @@
     gateSuite: "dev",
     live: null, releases: null, health: null,
     mine: store.get("desk.mine", []),
+    box: store.get("desk.box", "recorded"), // the inbox shows recorded test runs, or the visitor's own threads
     liveCache: new Map(),
   };
 
@@ -219,17 +220,25 @@
       const o = out(t);
       return [t.title, t.id, o.load, facilityOf(o), ...t.emails.map((e) => e.from + " " + e.body)].join(" ").toLowerCase().includes(S.q.toLowerCase());
     });
-    const mine = S.q || S.filter !== "all" ? [] : S.mine;
+    const yours = S.box === "yours";
+    const blank = `<div class="blank">
+        <b>Send the desk an email</b>
+        <p>Write as a shipper or carrier, the way you would to a person. The live agent finds the load, books the earliest dock slot that works, or hands the thread to a person, in about 10 seconds.</p>
+        <p class="blank__eg">For example: &ldquo;Please set delivery for PO-40113 at the Knoxville retail DC (KNX-DC). They use a portal.&rdquo;</p>
+        <button class="btn btn--ink btn--sm" type="button" data-compose>${icon("mail")}<span>Email the desk</span></button>
+        <p class="blank__note">Your threads stay in this browser. The loads and facilities are made up.</p>
+      </div>`;
     const list = `<div class="list">
         <div class="list__tools">
-          <label class="search">${icon("search")}<input type="search" id="q" placeholder="Search PO, load, facility, sender" value="${esc(S.q)}" aria-label="Search threads"></label>
-          ${seg("filter", [["all", "All"], ["done", "Done"], ["handoff", "Hand-offs"]], S.filter, "Show threads")}
+          ${seg("box", [["recorded", `Recorded runs ${D.threads.length}`], ["yours", `Yours ${S.mine.length}`]], S.box, "Which threads")}
+          ${yours ? "" : `<label class="search">${icon("search")}<input type="search" id="q" placeholder="Search PO, load, facility, sender" value="${esc(S.q)}" aria-label="Search threads"></label>
+          ${seg("filter", [["all", "All"], ["done", "Done"], ["handoff", "Hand-offs"]], S.filter, "Show threads")}`}
         </div>
         <div class="list__scroll" id="list-scroll">
-          ${!S.mine.length && !S.q && S.filter === "all" ? `<div class="try"><p><b>These are recorded test runs.</b> Send your own request as a shipper or carrier and the live agent answers it in about 10 seconds.</p><button class="btn btn--ink btn--sm" type="button" data-compose>${icon("mail")}<span>Email the desk</span></button></div>` : ""}
-          ${mine.length ? `<div class="list__group"><span>Yours</span><span>${mine.length}</span></div>${mine.map((m) => mineItem(m, id)).join("")}` : ""}
-          <div class="list__group"><span>Recorded threads</span><span>${T.length}</span></div>
-          ${T.length ? T.map((t) => threadItem(t, id)).join("") : `<p class="list__none">No thread matches.</p>`}
+          ${yours
+            ? (S.mine.length ? `${S.mine.map((m) => mineItem(m, id)).join("")}<div class="list__more"><button class="btn btn--sm" type="button" data-compose>${icon("mail")}<span>Send another</span></button></div>` : blank)
+            : `<p class="list__note">The go-live gate: emails Claude answered in testing, each graded on 3 runs. <button type="button" class="linkish" data-seg="box" data-v="yours">Send your own</button></p>
+          ${T.length ? T.map((t) => threadItem(t, id)).join("") : `<p class="list__none">No thread matches.</p>`}`}
         </div></div>`;
     const detail = id ? `<div class="detail" id="detail">${D.threads.find((t) => t.id === id) ? recordedDetail(D.threads.find((t) => t.id === id)) : liveDetailShell(id)}</div>`
       : `<div class="detail"><div class="detail__empty"><b>Pick a thread</b><span>Each one shows the emails, Claude's reply, every step it took and how its three runs were graded.</span>${S.mine.length ? "" : `<button class="btn btn--ink btn--sm" type="button" data-compose>${icon("mail")}<span>Or send your own</span></button>`}</div></div>`;
@@ -551,6 +560,7 @@
       if (name === "source") S.source = v;
       if (name === "filter") S.filter = v;
       if (name === "gate") S.gateSuite = v;
+      if (name === "box") { S.box = v; store.set("desk.box", v); }
       render();
       return;
     }
@@ -615,6 +625,7 @@
     try {
       const j = await send({ from, message });
       remember({ id: j.conversation_id, from, subject: firstLine(message), at: new Date().toISOString(), status: j.result?.action === "handoff" ? "handoff" : j.result?.action ?? "" });
+      S.box = "yours"; store.set("desk.box", "yours");
       $("#compose-msg").value = "";
       closeCompose();
       location.hash = `#/inbox/${j.conversation_id}`;
