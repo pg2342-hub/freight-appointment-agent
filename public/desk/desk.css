@@ -440,3 +440,12 @@ a.row:hover { background: var(--sunk); }
 .tour__skip:hover { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .tour__spot { transition: none; } }
 .tour__dim[hidden], .tour__spot[hidden] { display: none; }
+
+/* toasts */
+.toasts { position: fixed; right: 20px; bottom: 20px; z-index: 90; display: grid; justify-items: end; pointer-events: none; }
+.toast { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 9px; max-width: min(380px, calc(100vw - 40px)); padding: 10px 14px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 500; box-shadow: 0 10px 30px -12px rgb(0 0 0 / .45); transform: translateY(calc(var(--k, 0) * -8px)) scale(calc(1 - var(--k, 0) * .05)); opacity: calc(1 - var(--k, 0) * .3); transition: transform .3s cubic-bezier(.2, .8, .2, 1), opacity .3s; animation: toast-in .3s cubic-bezier(.2, .8, .2, 1); }
+.toast i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #5fbf8f; }
+.toast--hot i { background: var(--hot-fill); }
+.toast.is-out { opacity: 0; transform: translateY(8px); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; transition: none; } }

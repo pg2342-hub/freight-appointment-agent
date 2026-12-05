@@ -5,6 +5,30 @@
   const main = document.getElementById("main");
   const $ = (s, r = document) => r.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  // Small notes that stack at the bottom corner and leave on their own: what the agent did with what you sent.
+  const toast = (() => {
+    let host = null;
+    return (text, tone = "ok") => {
+      if (!host) { host = document.createElement("div"); host.className = "toasts"; host.setAttribute("role", "status"); host.setAttribute("aria-live", "polite"); document.body.append(host); }
+      const t = document.createElement("div");
+      t.className = `toast toast--${tone}`;
+      t.innerHTML = `<i aria-hidden="true"></i><span></span>`;
+      t.querySelector("span").textContent = text;
+      host.append(t);
+      const stack = () => [...host.children].reverse().forEach((x, k) => x.style.setProperty("--k", k));
+      while (host.children.length > 3) host.firstChild.remove();
+      stack();
+      setTimeout(() => { t.classList.add("is-out"); setTimeout(() => { t.remove(); stack(); }, 300); }, 3200);
+    };
+  })();
+  const outcomeNote = (r) => {
+    const a = r?.action;
+    if (a === "book" || a === "book_and_enter") return `Booked${r.confirmation ? `, confirmation ${r.confirmation}` : ""}`;
+    if (a === "enter_existing") return `Recorded the existing appointment${r.confirmation ? ` ${r.confirmation}` : ""}`;
+    if (a === "record_fcfs") return "Recorded as first come, first served";
+    if (a === "handoff") return `Handed to ${r.to === "ae" ? "an account executive" : "a coordinator"}, with a note`;
+    return "The agent replied";
+  };
   const icon = (id) => `<svg aria-hidden="true"><use href="#i-${id}"/></svg>`;
   const store = {
     get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
@@ -453,9 +477,10 @@
       const btn = form.querySelector("button[type=submit]");
       btn.disabled = true; btn.innerHTML = `<span class="spin"></span>Working`;
       try {
-        await send({ conversation_id: id, message: msg });
+        const j = await send({ conversation_id: id, message: msg });
         S.liveCache.delete(id);
         render();
+        toast(outcomeNote(j.result), j.result?.action === "handoff" ? "hot" : "ok");
       } catch (err) {
         const el = $("#reply-error"); el.hidden = false; el.textContent = err.message;
         btn.disabled = false; btn.innerHTML = `Send${icon("send")}`;
@@ -630,6 +655,7 @@
       closeCompose();
       location.hash = `#/inbox/${j.conversation_id}`;
       loadLive();
+      toast(outcomeNote(j.result), j.result?.action === "handoff" ? "hot" : "ok");
     } catch (x) {
       err.hidden = false; err.textContent = x.message;
     } finally {
