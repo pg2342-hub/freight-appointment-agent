@@ -3,6 +3,7 @@ import type { BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages
 import seedWorld from "../seed/world.json";
 import { EmailMessage } from "cloudflare:email";
 import PostalMime from "postal-mime";
+import Anthropic from "@anthropic-ai/sdk";
 import { runAgent, type AgentResult } from "./agent";
 import { D1Store } from "./d1store";
 import { calendarFor } from "./calendar";
@@ -11,6 +12,7 @@ import { ClaudeModel, ScriptedModel, type Model } from "./model";
 import { buildReply, newText, plainText, skipReason, threadKeys } from "./email";
 import { tracePage } from "./trace";
 import { deskLive, deskThread } from "./desk";
+import { liveWorld, withoutThinking } from "./roll";
 import type { FacilityBehavior } from "./store";
 import type { World } from "./world";
 
@@ -47,6 +49,9 @@ export default {
       return env.ASSETS.fetch(req);
     } catch (e) {
       console.error(e);
+      const unavailable = modelUnavailable(e);
+      await logError(env.DB, unavailable ? "model_error" : "web_error", url.pathname, e);
+      if (unavailable) return json({ error: unavailable }, 503);
       return json({ error: "internal error" }, 500);
     }
   },
@@ -127,7 +132,7 @@ async function converse(env: Env, t: Turn): Promise<Conversed> {
   if (id) {
     const row = await env.DB.prepare("SELECT messages, sender FROM conversations WHERE id = ?").bind(id).first<{ messages: string; sender: string }>();
     if (!row) return { error: "unknown conversation", status: 404 };
-    history = JSON.parse(row.messages);
+    history = withoutThinking(JSON.parse(row.messages));
     sender = row.sender;
   } else {
     id = crypto.randomUUID();
@@ -185,7 +190,14 @@ async function handleEmail(message: ForwardableEmailMessage, env: Env) {
   if ((await hit(env.DB, `email:${from.toLowerCase()}`)) > EMAIL_LIMIT) {
     replyBody = "Thanks for your email. This demo answers up to 10 emails per sender per day, and you have reached that today. Please try again tomorrow.";
   } else {
-    const r = await converse(env, { id: conversation, sender: parsed.from?.name ? `${parsed.from.name} <${from}>` : from, text, channel: "email" });
+    const r = await converse(env, { id: conversation, sender: parsed.from?.name ? `${parsed.from.name} <${from}>` : from, text, channel: "email" }).catch(
+      async (e): Promise<Conversed> => {
+        const unavailable = modelUnavailable(e);
+        if (!unavailable) throw e;
+        await logError(env.DB, "model_error", "email", e);
+        return { error: unavailable, status: 503 };
+      },
+    );
     if ("error" in r) {
       replyBody = `Thanks for your email. The appointment desk could not take it just now. ${r.error}`;
     } else {
@@ -221,10 +233,31 @@ async function hit(db: D1Database, key: string) {
   return row?.n ?? 1;
 }
 
-/** Nightly: put the demo TMS and dock calendars back to the seed, so bookings from the day before are cleared. */
+/** Nightly: put the demo TMS and dock calendars back to the seed, rolled to this week, so bookings from the day before are cleared. */
 async function resetWorld(env: Env) {
-  await env.DB.prepare("INSERT OR REPLACE INTO world (id, doc, updated_at) VALUES (1, ?, datetime('now'))").bind(JSON.stringify(WORLD)).run();
+  await env.DB.prepare("INSERT OR REPLACE INTO world (id, doc, updated_at) VALUES (1, ?, datetime('now'))").bind(JSON.stringify(liveWorld(WORLD))).run();
   await env.DB.prepare("DELETE FROM hits WHERE day < ?").bind(today()).run();
+}
+
+/**
+ * A user-facing message when the model API itself failed (bad or revoked key, rate limit, outage), so the
+ * page says what happened instead of "internal error". Null for anything else.
+ */
+function modelUnavailable(e: unknown): string | null {
+  if (!(e instanceof Anthropic.APIError)) return null;
+  if (e.status === 401 || e.status === 403) return "The live model is not available on this deploy right now (its API key was refused).";
+  if (e.status === 429 || e.status === 529 || (e.status ?? 0) >= 500 || e.status === undefined)
+    return "The model is busy or unreachable right now. Please try again in a few minutes.";
+  return null;
+}
+
+/** Keep failures where the desk can see them; the response only says "internal error". */
+async function logError(db: D1Database, kind: string, where: string, e: unknown) {
+  await db
+    .prepare("INSERT INTO events (thread_id, created_at, kind, data) VALUES (?, datetime('now'), ?, ?)")
+    .bind(where, kind, JSON.stringify({ error: String(e).slice(0, 800), status: (e as { status?: number })?.status ?? null, stack: (e as Error)?.stack?.slice(0, 800) ?? null }))
+    .run()
+    .catch(() => {});
 }
 
 function requireKey(env: Env) {

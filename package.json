@@ -7,7 +7,7 @@
     "typecheck": "tsc -p .",
     "test": "tsx --test test/*.test.ts",
     "db:init": "wrangler d1 execute freight-appointment-agent --local --file schema.sql",
-    "seed": "node scripts/seed_sql.mjs > seed.sql && wrangler d1 execute freight-appointment-agent --local --file seed.sql",
+    "seed": "npx tsx scripts/seed_sql.ts > seed.sql && wrangler d1 execute freight-appointment-agent --local --file seed.sql",
     "deploy": "wrangler deploy"
   },
   "license": "ISC",

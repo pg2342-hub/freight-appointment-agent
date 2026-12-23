@@ -6,7 +6,7 @@
 #   release.sh stage 100          all traffic
 #   release.sh rollback           put the previous version back at 100% (CI runs it when a stage fails)
 # Each stage is written to the releases table, which the page reads from /api/releases.
-# Needs CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, EVAL_TOKEN, ANTHROPIC_API_KEY (upload only).
+# Needs CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, EVAL_TOKEN. The model key is set on the Worker, not here.
 set -euo pipefail
 NAME=freight-appointment-agent
 STATE=.release.env
@@ -29,7 +29,9 @@ case "$1" in
 upload)
   LABEL="v${GITHUB_RUN_NUMBER:-0}"
   OLD_ID=$(npx wrangler deployments status --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s);const v=(d.versions||[]).sort((a,b)=>b.percentage-a.percentage)[0];console.log(v?v.version_id:"")})')
-  node -e 'console.log(JSON.stringify({ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY, EVAL_TOKEN: process.env.EVAL_TOKEN}))' > .secrets.json
+  # Only the eval token is sent. ANTHROPIC_API_KEY lives on the Worker alone (wrangler secret put); secrets left
+  # out of an upload carry over from the previous version, so CI never holds or overwrites the model key.
+  node -e 'console.log(JSON.stringify({EVAL_TOKEN: process.env.EVAL_TOKEN}))' > .secrets.json
   out=$(npx wrangler versions upload --tag "$(git rev-parse --short HEAD)" --message "$(git log -1 --format=%s | cut -c1-100)" --var "VERSION:$LABEL" --secrets-file .secrets.json)
   rm -f .secrets.json
   echo "$out" | grep -v -i secret

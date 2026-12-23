@@ -50,7 +50,6 @@ jobs:
         run: |
           t=$(printf '%s:eval' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -c1-48); echo "::add-mask::$t"; echo "EVAL_TOKEN=$t" >> "$GITHUB_ENV"
       - name: Upload the new version (no traffic)
-        env: { ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}" }
         run: scripts/release.sh upload
       - name: Stage 1, 10 percent, held-out gate
         run: scripts/release.sh stage 10 holdout

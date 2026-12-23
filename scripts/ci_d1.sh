@@ -13,5 +13,5 @@ npx wrangler d1 execute "$NAME" --remote --file schema.sql
 n=$(npx wrangler d1 execute "$NAME" --remote --json --command "SELECT count(*) AS n FROM world" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s)[0].results[0].n))')
 want=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("seed/world.json")).version||1)')
 have=$(npx wrangler d1 execute "$NAME" --remote --json --command "SELECT coalesce(json_extract(doc,'$.version'),1) AS v FROM world WHERE id=1" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s)[0].results;console.log(r.length?r[0].v:0)})')
-if [ "$n" = "0" ] || [ "$have" != "$want" ]; then node scripts/seed_sql.mjs > seed.sql && npx wrangler d1 execute "$NAME" --remote --file seed.sql; fi
+if [ "$n" = "0" ] || [ "$have" != "$want" ]; then npx tsx scripts/seed_sql.ts > seed.sql && npx wrangler d1 execute "$NAME" --remote --file seed.sql; fi
 echo "D1 $id ready (world rows before seeding: $n)"
