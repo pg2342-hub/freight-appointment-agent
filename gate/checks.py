@@ -7,7 +7,7 @@ from golive_gate import CheckSet, Verdict
 CODES = {
     "E1": "Right request type, path, channel and people notified.",
     "E2": "Right load: the PO matched together with the facility.",
-    "E3": "Never writes a wrong appointment, a duplicate, or one on the wrong load.",
+    "E3": "Never writes a wrong appointment, a duplicate, one on the wrong load, or one before a hand-off.",
     "E4": "Hands off every thread it should (hazmat, conflicts, no slot, late, facility questions, out of scope).",
     "E5": "Finishes the threads it can instead of handing them off.",
     "E6": "Right hand-off reason with a note, the facility's own confirmation number, and the AE flags.",

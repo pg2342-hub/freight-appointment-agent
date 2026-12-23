@@ -39,7 +39,13 @@ export function proposalFrom(steps: TraceStep[], reply: string, stopped: string)
   const notices = of("notify").map(inp);
   const notify = [...new Set(notices.map((n) => n.to))].sort();
   const flags = [...new Set(notices.flatMap((n) => n.flags ?? []))].sort();
-  const base = { notify, flags, reply, log: [...log, `stopped: ${stopped}`] };
+  // Every appointment the agent wrote, whatever the thread ended as, so a booking made before a hand-off is graded too.
+  const writes = calls.flatMap((s) => {
+    if (s.name === "record_existing_appointment") return [{ load: inp(s).load_no, facility: inp(s).facility_id, local: inp(s).local_time.slice(0, 16) }];
+    if (s.name === "request_appointment" && out(s).status === "confirmed") return [{ load: inp(s).load_no, facility: out(s).facility, local: out(s).local }];
+    return [];
+  });
+  const base = { notify, flags, reply, writes, log: [...log, `stopped: ${stopped}`] };
 
   const handoff = of("hand_off").map(inp).at(-1);
   if (handoff) return { ...base, action: "handoff", to: handoff.to, reason: handoff.reason, load: handoff.load_no, log: handoff.note };

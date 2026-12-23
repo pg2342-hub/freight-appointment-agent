@@ -17,6 +17,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: cd gate && python -m unittest test_grader
       - name: Go-live gate against the scripted stand-in (plumbing check, no API key)
         run: |
           pip install "git+https://github.com/pg2342-hub/golive-gate"

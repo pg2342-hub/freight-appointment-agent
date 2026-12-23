@@ -23,7 +23,7 @@ A shipper or carrier emails the appointments desk ("PO-40111 is running 3 hours 
 - **Live store** (`src/d1store.ts`): Cloudflare D1. Appointments the agent books are written to the TMS document, and notices and hand-offs to an events table.
 - **Traces** (`/trace/<thread id>`): every model call (tokens, cache hits, cost, latency, which model served it) and every tool call (input, output or error).
 - **Eval endpoint** (`POST /eval`): runs one go-live case (an email thread) through the same loop on a private copy of the data and reports what the agent did, read from its tool calls rather than from what it says.
-- **Gate** (`gate/`): 25 email threads graded by [golive-gate](https://github.com/pg2342-hub/golive-gate) with six error codes. A wrong appointment written (including a duplicate or the wrong load) and a missed hand-off are critical. Go-live needs 24 of 25 on all three runs, 14 of 15 in-scope threads, every judgment and out-of-scope thread, and no critical failures.
+- **Gate** (`gate/`): 25 email threads graded by [golive-gate](https://github.com/pg2342-hub/golive-gate) with six error codes. A wrong appointment written (including a duplicate, the wrong load, or one written before a hand-off) and a missed hand-off are critical. Go-live needs 24 of 25 on all three runs, 14 of 15 in-scope threads, every judgment and out-of-scope thread, and no critical failures.
 
 ## Run it locally
 
@@ -41,7 +41,8 @@ npm test
 
 ## Status
 
-- [x] Agent, tools, facility simulator, D1 store, traces, eval endpoint; gate passes locally with the scripted stand-in
-- [ ] Deployed on Cloudflare with inbound email, the gate run against Claude, rate limit and spend cap live
-- [ ] Versions with a staged rollout (10% / 50% / 100%) and the gate in CI on every pull request
-- [ ] Demo page and write-up
+- [x] Agent, tools, facility simulator, D1 store, traces, eval endpoint
+- [x] Deployed on Cloudflare with inbound email, rate limits and a daily spend cap
+- [x] Staged rollout (10%, 50%, 100%): each version that can change the agent faces the held-out threads at 10% and the 25 threads at 50%, and a failed stage rolls back
+- [x] [Desk console](https://freight-appointment-agent.pg2342.workers.dev/desk/) and [case study](https://pranavgudise.dev/work/freight-appointment-agent/)
+- [ ] Emails written by someone else, and a real scheduling system behind the tools

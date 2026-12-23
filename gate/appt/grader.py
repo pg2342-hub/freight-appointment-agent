@@ -2,7 +2,7 @@
 
 Error codes:
   E1 wrong request type or path      E2 missing or wrong field (load, PO, facility); a booking on the wrong load also counts as E3
-  E3 wrong appointment written (critical)   E4 should have handed off and did not (critical)
+  E3 wrong appointment written, including any written before a hand-off (critical)   E4 should have handed off and did not (critical)
   E5 handed off when it could have finished E6 correct, but the log or reason is unclear
 """
 from appt.tms import TMS
@@ -20,8 +20,22 @@ def _appts(p):
     return [(a["facility"], a["local"]) for a in p.get("appointments", [])]
 
 
+def _stray_write(expected, p):
+    """An appointment written where none belongs: on a thread that should book nothing, or on another load.
+
+    `writes` lists every appointment the agent wrote, even when the thread ended in a hand-off. A proposal
+    without it cannot be shown to be clean, so it counts as a stray write.
+    """
+    writes = p.get("writes")
+    if writes is None:
+        return True
+    if expected["action"] in ("handoff", "record_fcfs"):
+        return bool(writes)
+    return any(w["load"] != expected["load"] for w in writes)
+
+
 def grade(expected, p):
-    errs = []
+    errs = ["E3"] if _stray_write(expected, p) else []
     ea, pa = expected["action"], p.get("action")
     if ea == "handoff":
         if pa != "handoff":
@@ -33,7 +47,7 @@ def grade(expected, p):
                 errs.append("E6")
         return sorted(set(errs))
     if pa == "handoff":
-        return ["E5"]
+        return sorted(set(errs + ["E5"]))
     if p.get("load") != expected["load"]:
         errs.append("E2")
         if pa in ("book", "enter_existing"):
