@@ -60,12 +60,14 @@ stage)
   else
     npx wrangler versions deploy "$OLD_ID@$((100 - pct))" "$NEW_ID@$pct" -y --message "$LABEL at $pct%" >/dev/null
   fi
-  ok=""
-  for i in $(seq 1 20); do
-    if pinned "$URL/api/health" | grep -q "\"version\":\"$LABEL\""; then ok=1; break; fi
-    sleep 3
+  # Five answers in a row, because the first requests after a deploy can still reach the previous version.
+  ok=0
+  for i in $(seq 1 30); do
+    if pinned "$URL/api/health" | grep -q "\"version\":\"$LABEL\""; then ok=$((ok + 1)); else ok=0; fi
+    [ "$ok" -ge 5 ] && break
+    sleep 2
   done
-  if [ -z "$ok" ]; then record "$pct" "NO-GO" "the new version did not answer its health check"; exit 1; fi
+  if [ "$ok" -lt 5 ]; then record "$pct" "NO-GO" "the new version did not answer its health check"; exit 1; fi
   if [ -z "$suite" ]; then record "$pct" "GO" "health check passed"; exit 0; fi
   if [ "$GATED" != yes ]; then record "$pct" "GO" "page-only change: health check passed, model gate skipped"; exit 0; fi
   sed "s|^agent_headers:|agent_headers:\n  Cloudflare-Workers-Version-Overrides: $NAME=\"$NEW_ID\"|" "gate/$suite.yml" > "gate/_stage.yml"
@@ -78,6 +80,12 @@ stage)
     const name = process.argv[2] === "holdout" ? "held-out gate" : "25-thread gate";
     console.log(`${name}: ${b.passed} of ${b.total}, ${b.critical} critical, $${r.summary.total_cost_usd.toFixed(2)}`);
   ' "$PWD/reports/stage$pct/results.json" "$suite")
+  # A graded answer from any other version says nothing about this one, so the stage stops there.
+  strays=$(node -e '
+    const r = require(process.argv[1]);
+    console.log(r.cases.flatMap((c) => c.runs.filter((x) => x.output?.version !== process.argv[2]).map((x) => `${c.id}: ${x.output?.version ?? "no version"}`)).join(", "));
+  ' "$PWD/reports/stage$pct/results.json" "$LABEL")
+  if [ -n "$strays" ]; then record "$pct" "NO-GO" "answers not from $LABEL ($strays); $detail"; exit 1; fi
   if [ $code -eq 0 ]; then record "$pct" "GO" "$detail"; else record "$pct" "NO-GO" "$detail"; exit 1; fi
   ;;
 rollback)

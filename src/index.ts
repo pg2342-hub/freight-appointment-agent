@@ -88,7 +88,7 @@ async function handleEval(req: Request, env: Env) {
   // The grader reads only the proposal's own fields; the tool calls ride along so the recorded results show every step.
   const toolSteps = steps.filter((s) => s.kind === "tool").map(({ name, input, ok, output, error, ms }: any) => ({ kind: "tool", name, input, ok, output, error, ms }));
   const modelSteps = steps.filter((s) => s.kind === "model").map(({ served_by, ms, cost_usd }: any) => ({ kind: "model", served_by, ms, cost_usd }));
-  return json({ output: { ...output, steps: [...toolSteps, ...modelSteps] }, cost_usd, version: env.VERSION });
+  return json({ output: { ...output, version: env.VERSION, steps: [...toolSteps, ...modelSteps] }, cost_usd, version: env.VERSION });
 }
 
 async function handleMessage(req: Request, env: Env) {

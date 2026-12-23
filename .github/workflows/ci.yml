@@ -58,6 +58,9 @@ jobs:
         run: scripts/release.sh stage 50 golive
       - name: Stage 3, 100 percent
         run: scripts/release.sh stage 100 && npx wrangler triggers deploy
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: stage-reports, path: reports, if-no-files-found: ignore }
       - name: Roll back
         if: failure()
         run: scripts/release.sh rollback
